@@ -21,14 +21,14 @@ num_labels: 10       # Change from 1000
 image_size: 224
 patch_size: 16
 # num_labels: 1000
-# hidden_size: 768
-# num_hidden_layers: 12
-# num_attention_heads: 12
-# intermediate_size: 3072
-hidden_size: 384        # Up from 198
-num_hidden_layers: 6    # Up from 6  
-num_attention_heads: 6  # Up from 6
-intermediate_size: 768 # Up from 768
+hidden_size: 768
+num_hidden_layers: 12
+num_attention_heads: 12
+intermediate_size: 3072
+# hidden_size: 384        # Up from 198
+# num_hidden_layers: 6    # Up from 6  
+# num_attention_heads: 6  # Up from 6
+# intermediate_size: 768 # Up from 768
 # hidden_size: 192        # Up from 198
 # num_hidden_layers: 5    # Up from 6  
 # num_attention_heads: 5  # Up from 6

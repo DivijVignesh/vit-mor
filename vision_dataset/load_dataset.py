@@ -23,7 +23,7 @@ except ImportError:
     DALI_AVAILABLE = False
     print("NVIDIA DALI not available. Using standard PyTorch data loading.")
 
-login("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")  # replace with your actual token
+login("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")  # replace with your actual token
 
 def get_imagenet_transforms(image_size=224, is_training=True):
     if is_training:

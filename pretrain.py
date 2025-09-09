@@ -29,6 +29,8 @@ from util.misc import print_trainable_parameters, get_latest_checkpoint_path, pr
 #Vision Transformer -MOR imports
 from vision_dataset.load_dataset import load_vision_dataset_from_config
 from util.vision_trainer import MoRVisionTrainer
+# from util.enhanced_vision_trainer import MoRVisionTrainerWithValidation as MoRVisionTrainer
+
 
 @hydra.main(config_path="conf/pretrain", config_name="yymmdd_pretrain")
 def main(cfg: DictConfig):
@@ -167,11 +169,22 @@ def main(cfg: DictConfig):
         log_on_each_node=False,
     )
     
+    # callbacks = []
+    # fixed_save_steps = cfg.fixed_save_steps if ("fixed_save_steps" in cfg and cfg.fixed_save_steps) else None
+    # if cfg.stop_steps is not None:
+    #     callbacks.append(FixedStoppingCallback(cfg.stop_steps))
+    # if "evaluation" in cfg and cfg.evaluation.enable:
+    #     callbacks.append(EvalCallback(cfg, tokenizer))
+
     callbacks = []
     fixed_save_steps = cfg.fixed_save_steps if ("fixed_save_steps" in cfg and cfg.fixed_save_steps) else None
+
+    # Always keep fixed‐stopping if set
     if cfg.stop_steps is not None:
         callbacks.append(FixedStoppingCallback(cfg.stop_steps))
-    if "evaluation" in cfg and cfg.evaluation.enable:
+
+    # Only add EvalCallback for non‐vision models
+    if cfg.model != "vit_mor" and "evaluation" in cfg and cfg.evaluation.enable:
         callbacks.append(EvalCallback(cfg, tokenizer))
     if cfg.relaxation.get("enable") and cfg.relaxation.method in ["lora", "dora", "adaption_prompt"]:
         callbacks.append(PeftSaveCallback(cfg.save_steps, fixed_save_steps=fixed_save_steps))
