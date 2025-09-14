@@ -319,7 +319,7 @@ def test_model(checkpoint_path, cfg, device='cuda'):
 
 if __name__ == "__main__":
     # Load configuration
-    config_path = 'conf/pretrain/imagenet_vit_mor.yaml'
+    config_path = 'conf/pretrain/vit_mor.yaml'
     
     try:
         with open(config_path, 'r') as f:
@@ -344,7 +344,7 @@ if __name__ == "__main__":
         exit(1)
 
     # Path to trained model checkpoint
-    checkpoint_path = 'results/pretrain/vit_mor_imagenet1k_mor_pretrained/checkpoint-96000/model.safetensors'
+    checkpoint_path = 'results/pretrain/vit_mor_imagenet1k_mor_pretrained_20m/checkpoint-297000/model.safetensors'
     
     # Check if checkpoint exists
     if not os.path.exists(checkpoint_path):

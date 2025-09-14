@@ -51,18 +51,19 @@ def load_model_from_config(cfg: DictConfig):
             patch_size=cfg.get("patch_size", 16),
             num_channels=3,
             num_labels=cfg.get("num_labels", 1000),
-            hidden_size=cfg.get("hidden_size", 768),
+            hidden_size=cfg.get("hidden_size", 364),
             num_hidden_layers=cfg.get("num_hidden_layers", 12),
-            num_attention_heads=cfg.get("num_attention_heads", 12),
-            intermediate_size=cfg.get("intermediate_size", 3072),
+            num_attention_heads=cfg.get("num_attention_heads", 6),
+            intermediate_size=cfg.get("intermediate_size", 1536),
             hidden_act=cfg.get("hidden_act", "gelu"),
             initializer_range=cfg.get("initializer_range", 0.02),
             layer_norm_eps=cfg.get("layer_norm_eps", 1e-12),
         )
         
         # model = MoRViTForImageClassification(config)
-        # model = MoRViTForImageClassification.from_pretrained('facebook/deit-small-patch16-224', num_labels=1000)
-        model = MoRViTForImageClassification.from_pretrained('google/vit-base-patch16-224', num_labels=1000)
+        model = MoRViTForImageClassification.from_pretrained('facebook/deit-small-patch16-224', num_labels=1000) 
+        # model = MoRViTForImageClassification.from_pretrained('google/vit-base-patch16-224', num_labels=1000)
+        # model = MoRViTForImageClassification.from_pretrained('WinKawaks/vit-small-patch16-224', num_labels=1000)
 
         return model
     

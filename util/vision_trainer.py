@@ -42,10 +42,38 @@ class MoRVisionTrainer(MoRTrainer):
     
     def prediction_step(self, model, inputs, prediction_loss_only, ignore_keys=None):
         """
-        Perform a prediction step for vision tasks
+        FIXED: Override prediction_step to handle tuple return from compute_loss
         """
-        # Ensure we have the right input format
         if "pixel_values" not in inputs:
             raise ValueError("Vision trainer expects 'pixel_values' in inputs")
-            
-        return super().prediction_step(model, inputs, prediction_loss_only, ignore_keys)
+        
+        model.eval()
+        inputs = self._prepare_inputs(inputs)
+        has_labels = "labels" in inputs
+        
+        with torch.no_grad():
+            if has_labels:
+                # Get the loss computation result
+                loss_tuple = self.compute_loss(model, inputs, return_outputs=False)
+                
+                # Extract the main loss from tuple (first element)
+                if isinstance(loss_tuple, tuple):
+                    loss = loss_tuple[0]  # Main loss is the first element
+                else:
+                    loss = loss_tuple
+                
+                # Get outputs for predictions
+                outputs = model(pixel_values=inputs["pixel_values"], labels=inputs["labels"])
+                
+                if prediction_loss_only:
+                    return (loss, None, None)
+                else:
+                    logits = outputs.logits.detach()
+                    labels = inputs["labels"].detach()
+                    return (loss, logits, labels)
+            else:
+                # No labels - inference only
+                outputs = model(pixel_values=inputs["pixel_values"])
+                logits = outputs.logits.detach()
+                return (None, logits, None)
+

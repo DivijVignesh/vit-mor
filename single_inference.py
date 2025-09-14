@@ -458,8 +458,8 @@ def main():
     """Main function to run single image inference"""
     
     # Configuration
-    checkpoint_path = "results/pretrain/vit_mor_imagenet1k_mor_pretrained/checkpoint-3000/model.safetensors"
-    config_path = "conf/pretrain/imagenet_vit_mor.yaml"
+    checkpoint_path = "results/pretrain/vit_mor_imagenet/checkpoint-197000/model.safetensors"
+    config_path = "conf/pretrain/vit_mor.yaml"
     device = 'cuda' if torch.cuda.is_available() else 'cpu'
     
     print("🚀 ViT-MoR Single Image Inference Profiler")

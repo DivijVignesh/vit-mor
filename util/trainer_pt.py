@@ -78,7 +78,128 @@ class MoRTrainer(Trainer):
         self.bal_tr_entropy = torch.tensor(0.0).to(self.args.device)  # for logging balancing_entropy from MoR
         self.router_z_loss = torch.tensor(0.0).to(self.args.device)  # for logging router_z_loss from MoR
         self.cfg = cfg
+    
+    # Add this method to your MoRTrainer class in util/trainer_pt.py
+
+    def floating_point_ops(self, inputs: Dict[str, Union[torch.Tensor, Any]]) -> int:
+        """
+        Calculate floating point operations for ViT-MoR models.
+        For vision models, we estimate FLOPs based on pixel_values instead of tokens.
+        """
         
+        # Check if this is a vision model with pixel_values
+        if "pixel_values" in inputs:
+            pixel_values = inputs["pixel_values"]
+            batch_size, channels, height, width = pixel_values.shape
+            
+            # Get model config for FLOP calculation
+            config = self.model.config if hasattr(self.model, 'config') else None
+            if config is None:
+                # Fallback: estimate based on input size
+                return batch_size * channels * height * width * 2  # Rough estimate
+            
+            # Calculate FLOPs for ViT architecture
+            image_size = getattr(config, 'image_size', height)
+            patch_size = getattr(config, 'patch_size', 16)
+            hidden_size = getattr(config, 'hidden_size', 768)
+            num_hidden_layers = getattr(config, 'num_hidden_layers', 12)
+            num_attention_heads = getattr(config, 'num_attention_heads', 12)
+            intermediate_size = getattr(config, 'intermediate_size', 3072)
+            
+            # Number of patches
+            num_patches = (image_size // patch_size) ** 2
+            seq_len = num_patches + 1  # +1 for CLS token
+            
+            # 1. Patch embedding: [B, C, H, W] -> [B, num_patches, hidden_size]
+            patch_embed_flops = batch_size * num_patches * (patch_size * patch_size * channels) * hidden_size
+            
+            # 2. Transformer layers
+            transformer_flops = 0
+            for _ in range(num_hidden_layers):
+                # Self-attention
+                # Q, K, V projections
+                qkv_flops = batch_size * seq_len * hidden_size * hidden_size * 3
+                # Attention computation
+                attn_flops = batch_size * num_attention_heads * seq_len * seq_len * (hidden_size // num_attention_heads)
+                # Output projection
+                out_proj_flops = batch_size * seq_len * hidden_size * hidden_size
+                
+                # MLP
+                mlp_flops = batch_size * seq_len * (hidden_size * intermediate_size + intermediate_size * hidden_size)
+                
+                layer_flops = qkv_flops + attn_flops + out_proj_flops + mlp_flops
+                
+                # Apply MoR reduction factor if applicable
+                if hasattr(self.cfg, 'mor') and self.cfg.mor.enable:
+                    if self.cfg.mor.type == "expert":
+                        # Expert choice routing - only process selected tokens
+                        capacity_str = getattr(self.cfg.mor, 'capacity', '1.0')
+                        if isinstance(capacity_str, str):
+                            capacities = [float(x) for x in capacity_str.split(',')]
+                            if len(capacities) > 0:
+                                # Use average capacity reduction
+                                avg_capacity = sum(capacities) / len(capacities)
+                                layer_flops *= avg_capacity
+                    elif self.cfg.mor.type == "token":
+                        # Token choice routing - similar reduction
+                        layer_flops *= 0.8  # Approximate reduction
+                
+                # Apply recursive sharing reduction
+                if hasattr(self.cfg, 'recursive') and self.cfg.recursive.enable:
+                    num_recursion = getattr(self.cfg.recursive, 'num_recursion', 1)
+                    if num_recursion > 1:
+                        # Parameter sharing reduces computation per unique layer
+                        sharing_reduction = 1.0 / num_recursion
+                        layer_flops *= sharing_reduction
+                
+                transformer_flops += layer_flops
+            
+            # 3. Classification head
+            head_flops = batch_size * hidden_size * getattr(config, 'num_labels', 1000)
+            
+            total_flops = patch_embed_flops + transformer_flops + head_flops
+            return int(total_flops)
+        
+        # Fallback for non-vision inputs
+        elif "input_ids" in inputs:
+            # Use parent class implementation for language models
+            return super().floating_point_ops(inputs)
+        
+        else:
+            # Cannot estimate FLOPs
+            return 0
+
+    def num_tokens(self, dataloader, max_steps: Optional[int] = None) -> int:
+        """
+        Calculate number of tokens for vision models.
+        For ViT, we count patches instead of text tokens.
+        """
+        num_samples = 0
+        for step, batch in enumerate(dataloader):
+            if max_steps is not None and step >= max_steps:
+                break
+            
+            if "pixel_values" in batch:
+                pixel_values = batch["pixel_values"]
+                batch_size = pixel_values.shape[0]
+                
+                # Calculate patches per image
+                if hasattr(self.model, 'config'):
+                    config = self.model.config
+                    image_size = getattr(config, 'image_size', 224)
+                    patch_size = getattr(config, 'patch_size', 16)
+                    num_patches = (image_size // patch_size) ** 2
+                    tokens_per_sample = num_patches + 1  # +1 for CLS token
+                else:
+                    # Fallback estimate
+                    tokens_per_sample = 197  # Standard for 224x224 with 16x16 patches
+                
+                num_samples += batch_size * tokens_per_sample
+            else:
+                # Fallback to parent implementation
+                return super().num_tokens(dataloader, max_steps)
+        
+        return num_samples
     def create_optimizer(self):
         """
         Setup the optimizer.

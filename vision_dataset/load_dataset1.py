@@ -23,7 +23,7 @@ except ImportError:
     DALI_AVAILABLE = False
     print("NVIDIA DALI not available. Using standard PyTorch data loading.")
 
-login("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")  # replace with your actual token
+login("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")  # replace with your actual token
 
 def get_imagenet_transforms(image_size=224, is_training=True):
     if is_training:
@@ -71,8 +71,6 @@ class OptimizedImagenetWDS(IterableDataset):
         for example in self.dataset:
             # Direct tensor conversion - much faster
             img_tensor = example["jpg"]  # Already a tensor if using with_format("torch")
-            if img_tensor.shape[0] == 4:  # RGBA
-                img_tensor = img_tensor[:3, :, :]  # Keep only RGB
             tensor = self.transform(img_tensor)
             yield {
                 "pixel_values": tensor,

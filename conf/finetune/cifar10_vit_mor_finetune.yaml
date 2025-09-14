@@ -1,0 +1,180 @@
+# conf/finetune/cifar10_vit_mor_finetune.yaml
+# CIFAR-10 Fine-tuning Configuration for ViT-MoR
+
+name: cifar10_vit_mor_finetune
+
+# Wandb settings
+wandb: true
+wandb_mode: online
+wandb_entity: divijvignesh1223  # Update with your entity
+wandb_project: vit-mor-finetune
+wandb_run_name: null
+output_dir: cifar10_vit_mor_finetuned
+wandb_run_id: C1FAR10A  # run `python util/generate_wandb_run_id.py` to generate a new id
+
+# Tensorboard
+tensorboard: false
+tensorboard_dir: null
+
+# Checkpointing
+resume_from_checkpoint: false
+resume_step: null
+
+# CRITICAL: Pretrained checkpoint path
+pretrained_checkpoint_path: "/dgxb_home/se24maid020/vit-mor/mixture_of_recursions/results/pretrain/vit_mor_imagenet/checkpoint-199000"
+
+# Dataset configuration
+model: vit_mor
+dataset: cifar10  # Options: cifar10, cifar100, food101, flowers102, imagenette, custom
+image_size: 224
+patch_size: 16
+num_labels: 10  # CIFAR-10 classes
+
+# Model architecture (should match pretrained model)
+hidden_size: 768
+num_hidden_layers: 12
+num_attention_heads: 12
+intermediate_size: 3072
+hidden_act: gelu
+initializer_range: 0.02
+layer_norm_eps: 1e-12
+qkv_bias: true
+hidden_dropout_prob: 0.1
+attention_probs_dropout_prob: 0.1
+
+# Fine-tuning specific settings
+finetune:
+  freeze_strategy: "none"  # Options: none, embeddings, partial, backbone, mor_only
+  freeze_layers: 6  # Number of layers to freeze (for partial strategy)
+
+# Training configuration
+per_device_train_batch_size: 64
+per_device_eval_batch_size: 64
+gradient_accumulation_steps: 1
+num_train_epochs: 10  # Use epochs for fine-tuning instead of steps
+# num_train_steps: null  # Will be calculated from epochs
+max_length: null
+
+# Data loading
+add_bos_token: false
+global_shuffling: false
+local_shuffling: true
+tokenizer: null
+pin_memory: true
+persistent_workers: true
+dataloader_num_workers: 4
+
+# Model loading settings
+model_name_or_path: null
+model_config: null
+attn_implementation: flash_attention_2
+use_pretrained_weights: true
+
+# MoR Configuration (should match pretrained model)
+recursive:
+  enable: true
+  base_depth: null
+  num_recursion: 2
+  sharing: middle_cycle
+  ln_share: false
+  initialization: random
+
+kv_sharing:
+  enable: false
+  base_depth: null
+  num_recursion: 2
+  sharing: middle_cycle
+  update_cache: true
+
+relaxation:
+  enable: false
+  skip_first_loop: false
+  method: lora
+  lora:
+    r: 16
+    alpha: 32
+    dropout: 0.1
+    target_modules: ['q_proj', 'v_proj']
+    rank_pattern: null
+    alpha_pattern: 2.0
+    svd_init: false
+  prompt:
+    len: 16
+
+mor:
+  enable: true
+  type: expert
+  capacity: "1.0,0.9"  # Should match pretrained model
+  rand_router: false
+  router_type: mlp
+  z_loss: true
+  z_coeff: 0.001
+  temp: 1.0
+  expert:
+    cap_warmup_step: 0
+    router_func: sigmoid
+    alpha: 0.1
+    sampling: aux_loss
+    include_first: true 
+    coeff: 0.01  # Increased for fine-tuning stability
+    gating: weighted
+  token:
+    bal_warmup_step: 0
+    router_func: sigmoid
+    alpha: 1.0
+    balancing: loss
+    coeff: 0.0
+    u: 0.001
+    gating: weighted
+
+# Optimization settings - Fine-tuning specific
+lr_scheduler_type: cosine_with_min_lr
+lr_scheduler_kwargs:
+  min_lr_rate: 0.01
+  num_cycles: 0.5
+learning_rate: 5e-5  # Lower learning rate for fine-tuning
+adam_beta1: 0.9
+adam_beta2: 0.999  # Different from pretraining
+weight_decay: 0.01  # Lower weight decay for fine-tuning
+precision: bf16
+max_grad_norm: 1.0
+
+# Training schedule
+num_train_steps: 20000            # EXTENDED: More steps from checkpoint
+stop_steps: 20000
+num_warmup_steps: 500  # Shorter warmup for fine-tuning
+save_interval: 0.02
+save_steps: null  # Will be calculated
+fixed_save_steps: null
+save_total_limit: 3
+logging_steps: 50
+gradient_checkpointing: false
+torch_empty_cache_steps: 100
+
+# Evaluation settings
+eval_steps: 200  # Evaluate every 200 steps
+load_best_model_at_end: true
+metric_for_best_model: "eval_accuracy"
+greater_is_better: true
+
+# Hardware settings
+deepspeed: null  # Disable DeepSpeed for fine-tuning
+find_unused_parameters: false
+ddp_find_unused_parameters: false
+
+# Model compilation
+model_compilation:
+  enable: false  # Disable for initial fine-tuning
+  mode: "default"
+  backend: "inductor"
+  dynamic: false
+
+# Additional fine-tuning settings
+seed: 42
+ignore_pretrained_weights: false
+strict_loading: false  # Allow mismatched classifier head
+
+# Data augmentation (already handled in dataset loader)
+data_augmentation:
+  enable: true
+  
